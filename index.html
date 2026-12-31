@@ -196,7 +196,7 @@ main.in{opacity:1}
       </section>
     </div>
   </article>
-  <p class="hint">Touchez le ciel, une pivoine y fleurira.</p>
+  <p class="hint">Touchez le ciel, il fleurira.</p>
 </main>
 
 <script>
@@ -207,7 +207,7 @@ const rand = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
-/* ---------- SON (fabriqué par le navigateur, tout en douceur) ---------- */
+/* ---------- SON (fabriqué par le navigateur) ---------- */
 let ac = null, master = null, noise = null, muted = false;
 function initAudio() {
   if (ac) { wake(); return; }
@@ -240,21 +240,21 @@ function hiss(t, type, f1, f2, peak, attack, len) {
   s.connect(f); f.connect(g); g.connect(master);
   s.start(t, Math.random() * 1.5); s.stop(t + len + .05);
 }
-function tone(t, f1, f2, peak, attack, len) {
-  const o = ac.createOscillator(), g = env(t, peak, attack, len);
-  o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(f2, t + len);
-  o.connect(g); g.connect(master); o.start(t); o.stop(t + len + .05);
+function thump(t, peak) {
+  const o = ac.createOscillator(), g = env(t, peak, .01, .7);
+  o.frequency.setValueAtTime(115, t); o.frequency.exponentialRampToValueAtTime(38, t + .7);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t + .75);
 }
 const ready = () => ac && !muted && ac.state === 'running';
-function rise(len, v) { if (ready()) hiss(ac.currentTime, 'bandpass', 450, 1300, .1 * v, len * .5, len); }
-const SCALE = [523.25, 587.33, 659.25, 783.99, 880, 1046.5];
+function rise(len, v) { if (ready()) hiss(ac.currentTime, 'bandpass', 500, 1700, .15 * v, len * .5, len); }
+/* Un boum chaleureux, puis le crépitement des paillettes */
 function bloomSound(v) {
   if (!ready()) return;
   const t = ac.currentTime;
-  hiss(t, 'lowpass', 520, 80, .55 * v, .03, 1.8);
-  tone(t, 95, 42, .5 * v, .02, .8);
-  for (let i = 0; i < 4; i++) { const n = pick(SCALE); tone(t + .12 + i * .17, n, n, .06 * v, .02, 2); }
-  for (let i = 0; i < 6; i++) hiss(t + rand(.5, 1.6), 'highpass', 3600, 4200, rand(.02, .05) * v, .003, .04);
+  hiss(t, 'lowpass', 1000, 85, .85 * v, .012, 1.6);
+  hiss(t, 'bandpass', 1000, 420, .3 * v, .006, .2);
+  thump(t, .75 * v);
+  for (let i = 0; i < 24; i++) hiss(t + rand(.35, 1.9), 'highpass', 3000, 4000, rand(.05, .16) * v, .002, rand(.02, .05));
 }
 
 /* ---------- FEUX D'ARTIFICE ---------- */
@@ -268,32 +268,42 @@ function size() {
 }
 size(); addEventListener('resize', size);
 const PAL = [
-  ['#E27C93', '#F4A9B9', '#FFDDE4', '#F6C878'],
-  ['#D65C79', '#E8798F', '#F9C4CF', '#FFE7B8'],
-  ['#FFF4F1', '#F7C9D3', '#E8879C', '#F6C878'],
-  ['#E9C6E0', '#F3DDF0', '#FFFFFF', '#E8A5B2']
+  ['#EE7F98', '#F7ABBB', '#FFDDE4', '#F6C878'],
+  ['#D8405F', '#F07F96', '#FFD0D9', '#FFE7B8'],
+  ['#FFF4F1', '#F9C6D1', '#EE7F98', '#F6C878'],
+  ['#E3AEDB', '#F3DDF0', '#FFFFFF', '#E8A5B2'],
+  ['#F2B552', '#FFD98F', '#FFF4D2', '#EE7F98'],
+  ['#D8405F', '#F2B552', '#FFF1C9', '#FFFFFF']
 ];
+const GLIT = ['#FFE7B8', '#F6C878', '#FFF8E6'];
+let lastPal = -1;
+function nextPal() { let i; do { i = Math.floor(Math.random() * PAL.length); } while (i === lastPal); lastPal = i; return PAL[i]; }
 function run() { idle = 0; if (!raf) { last = performance.now(); raf = requestAnimationFrame(step); } }
 const petal = (a, n) => .6 + .4 * Math.sqrt(Math.abs(Math.cos(a * n / 2)));
-/* Une pivoine : trois rangs de pétales et un cœur doré */
+/* Une pivoine : trois rangs de pétales, un cœur doré, une pluie de paillettes */
 function peony(x, y, R, v) {
-  const pal = pick(PAL), turn = rand(0, 6.28);
+  const pal = nextPal(), turn = rand(0, 6.28);
   [[1, 7, 112, 0], [.68, 6, 78, .4], [.38, 5, 46, .9]].forEach(([k, n, c, off], ring) => {
     for (let i = 0; i < c; i++) {
       const a = i / c * 6.283, dir = a + turn + off;
-      const sp = R * .052 * k * petal(a, n) * rand(.95, 1.04);
-      P.push({ x, y, vx: Math.cos(dir) * sp, vy: Math.sin(dir) * sp, c: pal[ring], s: 2.3 - ring * .2, life: 1, dec: rand(.006, .009) });
+      const sp = R * .054 * k * petal(a, n) * rand(.95, 1.04);
+      P.push({ x, y, vx: Math.cos(dir) * sp, vy: Math.sin(dir) * sp, c: pal[ring], s: 2.5 - ring * .2, life: 1, dec: rand(.007, .0105) });
     }
   });
   for (let i = 0; i < 18; i++) {
     const a = rand(0, 6.28), sp = R * rand(.002, .009);
-    P.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, c: pal[3], s: 2.4, life: 1, dec: .007 });
+    P.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, c: pal[3], s: 2.6, life: 1, dec: .008 });
+  }
+  for (let i = 0; i < 54; i++) {
+    const a = rand(0, 6.28), sp = R * rand(.02, .066);
+    P.push({ tw: 1, x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, c: pick(GLIT), s: rand(1.4, 2.6), life: 1.25, dec: rand(.006, .009) });
   }
   bloomSound(v); run();
 }
 function launch(x, y, R, v) {
-  rise(1.2, v);
-  P.push({ up: 1, x0: x + rand(-20, 20), x, y0: H + 10, y: H + 10, tx: x, ty: y, t: 0, R, v });
+  if (P.length > 2200) return;
+  rise(1, v);
+  P.push({ up: 1, x0: x + rand(-25, 25), x, y0: H + 10, y: H + 10, tx: x, ty: y, t: 0, R, v });
   run();
 }
 function year(x, y) {
@@ -306,12 +316,16 @@ function year(x, y) {
   const d = q.getImageData(0, 0, o.width, o.height).data, st = Math.max(4, w / 90);
   for (let j = 0; j < o.height; j += st) for (let i = 0; i < o.width; i += st) {
     if (d[(Math.floor(j) * o.width + Math.floor(i)) * 4 + 3] < 130) continue;
-    P.push({ txt: 1, x, y, tx: x - o.width / 2 + i + rand(-1, 1), ty: y - o.height / 2 + j + rand(-1, 1), k: rand(.05, .1), c: pick(['#FFDDE4', '#F4A9B9', '#F1CF94', '#FFF4E0']), s: Math.max(2, st * .42), life: 1, dec: rand(.0034, .0046) });
+    P.push({ txt: 1, x, y, tx: x - o.width / 2 + i + rand(-1, 1), ty: y - o.height / 2 + j + rand(-1, 1), k: rand(.05, .1), c: pick(['#FFDDE4', '#F7ABBB', '#FFD98F', '#FFF4E0']), s: Math.max(2, st * .42), life: 1, dec: rand(.0036, .0048) });
+  }
+  for (let i = 0; i < 90; i++) {
+    const a = rand(0, 6.28), sp = Math.min(W, H) * rand(.008, .03);
+    P.push({ tw: 1, x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, c: pick(GLIT), s: rand(1.4, 2.8), life: 1.3, dec: rand(.006, .009) });
   }
   bloomSound(1); run();
 }
 function sparks(x, y, n) {
-  for (let i = 0; i < n; i++) P.push({ x, y, vx: rand(-1, 1), vy: rand(.6, 2.6), c: pick(['#F6B860', '#FFF1C9', '#E8879C']), s: rand(1, 2.2), life: 1, dec: rand(.03, .06) });
+  for (let i = 0; i < n; i++) P.push({ x, y, vx: rand(-1.1, 1.1), vy: rand(.6, 3), c: pick(['#F6B860', '#FFF1C9', '#E8879C']), s: rand(1, 2.4), life: 1, dec: rand(.03, .06) });
   run();
 }
 function step(t) {
@@ -324,11 +338,11 @@ function step(t) {
     const ox = p.x, oy = p.y;
     let a = 1;
     if (p.up) {
-      p.t += f / 72;
+      p.t += f / 60;
       const k = Math.min(1, p.t), e = 1 - Math.pow(1 - k, 2);
       p.x = p.x0 + (p.tx - p.x0) * e; p.y = p.y0 + (p.ty - p.y0) * e;
       if (k >= 1) born.push(p); else keep.push(p);
-      a = .8;
+      a = .9;
     } else {
       p.life -= p.dec * f;
       if (p.life <= 0) continue;
@@ -337,13 +351,14 @@ function step(t) {
         const e = 1 - Math.pow(1 - p.k, f);
         p.x += (p.tx - p.x) * e; p.y += (p.ty - p.y) * e;
       } else {
-        p.vx *= drag; p.vy = p.vy * drag + .016 * f;
+        p.vx *= drag; p.vy = p.vy * drag + (p.tw ? .03 : .018) * f;
         p.x += p.vx * f; p.y += p.vy * f;
       }
       a = Math.min(1, p.life * 2);
+      if (p.tw && Math.random() < .4) a *= .15;
       keep.push(p);
     }
-    ctx.globalAlpha = a; ctx.strokeStyle = p.up ? '#FFE7B8' : p.c; ctx.lineWidth = p.up ? 2.2 : p.s;
+    ctx.globalAlpha = a; ctx.strokeStyle = p.up ? '#FFE7B8' : p.c; ctx.lineWidth = p.up ? 2.4 : p.s;
     ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(p.x + .1, p.y); ctx.stroke();
   }
   P = keep;
@@ -353,9 +368,14 @@ function step(t) {
   if (idle > 60) { raf = 0; ctx.clearRect(0, 0, W, H); }
   else raf = requestAnimationFrame(step);
 }
-const radius = () => Math.min(W, H) * rand(.26, .34);
+const radius = () => Math.min(W, H) * rand(.28, .38);
+/* Une suite de fusées : [moment, x, y, taille] */
+function volley(list, v) {
+  (calm ? list.slice(0, 1) : list).forEach(([ms, x, y, k]) =>
+    setTimeout(() => { if (!document.hidden) launch(W * x, H * y, radius() * (k || 1), v); }, ms));
+}
 
-/* ---------- LA FUSÉE : « 2027 », puis trois pivoines, puis le calme ---------- */
+/* ---------- LA FUSÉE : « 2027 », dix feux, puis le calme ---------- */
 const start = $('#start'), rocket = $('#rocket'), main = $('#main');
 let lit = false;
 try { document.fonts.load('700 100px "DM Sans"', '2027'); } catch (e) {}
@@ -363,7 +383,7 @@ rocket.addEventListener('click', () => {
   if (lit) return;
   lit = true; initAudio();
   start.classList.add('lit');
-  setTimeout(() => { if (ready()) hiss(ac.currentTime, 'highpass', 3000, 4500, .05, .1, .85); }, 60);
+  setTimeout(() => { if (ready()) hiss(ac.currentTime, 'highpass', 3000, 4500, .08, .1, .85); }, 60);
   setTimeout(fly, 900);
 });
 function fly() {
@@ -371,14 +391,15 @@ function fly() {
   rocket.classList.add('fly');
   rocket.style.transform = 'translate(' + (W / 2 - b.left - b.width / 2) + 'px,' + (ty - b.top - b.height / 2) + 'px)';
   rise(1.4, 1);
-  const trail = setInterval(() => { const r = rocket.getBoundingClientRect(); sparks(r.left + r.width / 2, r.top + r.height * .68, 4); }, 30);
+  const trail = setInterval(() => { const r = rocket.getBoundingClientRect(); sparks(r.left + r.width / 2, r.top + r.height * .68, 5); }, 30);
   setTimeout(() => { clearInterval(trail); rocket.style.visibility = 'hidden'; year(W / 2, ty); }, 1400);
-  setTimeout(() => launch(W * .24, H * .2, radius(), .6), 3200);
-  if (!calm) {
-    setTimeout(() => launch(W * .76, H * .25, radius(), .6), 4700);
-    setTimeout(() => launch(W * .5, H * .17, radius() * 1.1, .6), 6200);
-  }
-  setTimeout(bringCard, calm ? 5200 : 8000);
+  volley([
+    [3300, .22, .2], [3900, .78, .26],
+    [5000, .5, .15, 1.1], [5800, .16, .34, .85], [6200, .84, .36, .85],
+    [7200, .34, .22], [7600, .7, .17],
+    [8900, .2, .24], [9000, .8, .24], [9150, .5, .32, 1.25]
+  ], .7);
+  setTimeout(bringCard, calm ? 5600 : 11200);
 }
 function bringCard() {
   start.classList.add('done');
@@ -387,7 +408,7 @@ function bringCard() {
   later([[1300, 'Retournez la carte, Madame. C’est pour vous.']]);
 }
 
-/* ---------- L'OURSON ---------- */
+/* ---------- L'OURSON (il parle, mais sans bruit) ---------- */
 const bear = $('#bear'), bubble = $('#bubble');
 let cues = [], said = 0, answered = false, bt;
 function say(text) { bubble.textContent = text; bubble.classList.add('show'); }
@@ -403,9 +424,8 @@ const lines = [
   'Continuez, et je dis à Sheikh que vous rougissez.'
 ];
 bear.addEventListener('click', () => {
-  initAudio(); blush();
+  blush();
   say(lines[said++ % lines.length]);
-  if (ready()) { const n = pick(SCALE); tone(ac.currentTime, n, n, .06, .02, 1.4); }
   later(side === 'letter' && !answered ? [[9000, 'Il attend votre réponse. Tournez encore la carte.']] : []);
 });
 
@@ -442,17 +462,18 @@ choices.forEach(b => b.addEventListener('click', () => {
   choices.forEach(o => o.setAttribute('aria-pressed', String(o === b)));
   later([]); say(b.dataset.reply); blush();
   $('#proof').classList.add('show');
-  if (first) launch(W * .3, H * .2, radius(), .55);
+  if (first) volley([[0, .2, .2], [350, .8, .24], [900, .5, .14, 1.1], [1700, .25, .3], [1850, .75, .3]], .6);
 }));
 
-/* ---------- LE CIEL : une seule pivoine à la fois ---------- */
+/* ---------- LE CIEL : trois feux par toucher ---------- */
 let lastTap = 0;
 document.addEventListener('click', e => {
   if (!main.classList.contains('in') || e.target.closest('.card,button')) return;
   const t = Date.now();
-  if (t - lastTap < 2200) return;
+  if (t - lastTap < 2500) return;
   lastTap = t; initAudio();
-  launch(e.clientX, Math.min(e.clientY, H * .35), radius(), .55);
+  const x = e.clientX / W, y = Math.min(e.clientY / H, .35);
+  volley([[0, x, y], [350, x < .5 ? rand(.6, .85) : rand(.15, .4), rand(.12, .3), .85], [700, rand(.35, .65), rand(.1, .24)]], .6);
 });
 
 /* Couverture : une pivoine en étincelles */
